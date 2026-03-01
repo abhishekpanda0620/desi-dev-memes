@@ -1,0 +1,142 @@
+import * as vscode from 'vscode';
+import * as path from 'path';
+import { AudioEngine } from './audioEngine';
+
+/** Sound file name constants */
+const Sounds = {
+    ERROR: 'error.mp3',
+    WARNING: 'warning.mp3',
+    SUCCESS: 'success.mp3',
+    DRAMATIC: 'dramatic.mp3',
+    KHATAM: 'khatam.mp3',
+    LEGACY: 'dekhna_pad_raha_hai.mp3',
+    DEPLOY_SUCCESS: 'level_niklenge.mp3',
+} as const;
+
+/** Error thresholds for escalating sounds */
+const Thresholds = {
+    KHATAM: 100,     // 100+ errors → "Khatam Tata Bye Bye"
+    DRAMATIC: 50,    // 50+ errors  → Dramatic Bollywood BGM
+    COOLDOWN_MS: 5000,
+    DEBOUNCE_MS: 1500,
+} as const;
+
+/**
+ * Registers all event listeners that trigger meme sounds.
+ * Returns an array of disposables for cleanup.
+ */
+export function registerEventListeners(
+    context: vscode.ExtensionContext,
+    audioEngine: AudioEngine
+): vscode.Disposable[] {
+    const disposables: vscode.Disposable[] = [];
+
+    disposables.push(createDiagnosticsListener(audioEngine));
+    disposables.push(createDocumentOpenListener(audioEngine));
+    disposables.push(createTaskListener(audioEngine));
+
+    return disposables;
+}
+
+// ─────────────────────────────────────────────
+// Diagnostics Listener (Errors → Band Karo / Dramatic / Khatam)
+// ─────────────────────────────────────────────
+
+function createDiagnosticsListener(audioEngine: AudioEngine): vscode.Disposable {
+    let debounceTimer: NodeJS.Timeout | undefined;
+    let lastPlayedAt = 0;
+
+    return vscode.languages.onDidChangeDiagnostics(() => {
+        // Trailing debounce: reset timer on each event, fire after silence
+        if (debounceTimer) { clearTimeout(debounceTimer); }
+
+        debounceTimer = setTimeout(() => {
+            debounceTimer = undefined;
+
+            const activeEditor = vscode.window.activeTextEditor;
+            if (!activeEditor) { return; }
+
+            // Cooldown to prevent sound spam
+            const now = Date.now();
+            if (now - lastPlayedAt < Thresholds.COOLDOWN_MS) { return; }
+
+            // Count errors and warnings ONLY in the currently active file
+            const activeUri = activeEditor.document.uri;
+            const diagnostics = vscode.languages.getDiagnostics(activeUri);
+            const errorCount = diagnostics.filter(
+                d => d.severity === vscode.DiagnosticSeverity.Error
+            ).length;
+            const warningCount = diagnostics.filter(
+                d => d.severity === vscode.DiagnosticSeverity.Warning
+            ).length;
+
+            console.log(`[DDM] ${path.basename(activeUri.fsPath)}: ${errorCount} errors, ${warningCount} warnings`);
+
+            if (errorCount >= Thresholds.KHATAM) {
+                audioEngine.playSound(Sounds.KHATAM);
+                lastPlayedAt = now;
+            } else if (errorCount > Thresholds.DRAMATIC) {
+                audioEngine.playSound(Sounds.DRAMATIC);
+                lastPlayedAt = now;
+            } else if (errorCount > 0) {
+                audioEngine.playSound(Sounds.ERROR);
+                lastPlayedAt = now;
+            } else if (warningCount > 0) {
+                audioEngine.playSound(Sounds.WARNING);
+                lastPlayedAt = now;
+            }
+        }, Thresholds.DEBOUNCE_MS);
+    });
+}
+
+// ─────────────────────────────────────────────
+// Document Open Listener (Legacy / Long files / No comments)
+// ─────────────────────────────────────────────
+
+function createDocumentOpenListener(audioEngine: AudioEngine): vscode.Disposable {
+    return vscode.workspace.onDidOpenTextDocument((doc) => {
+        if (doc.uri.scheme !== 'file') { return; }
+
+        const shouldTrigger = isLegacyCode(doc) || isHugeFile(doc) || hasNoComments(doc);
+
+        if (shouldTrigger) {
+            audioEngine.playSound(Sounds.LEGACY);
+        }
+    });
+}
+
+/** File has 2000+ lines */
+function isHugeFile(doc: vscode.TextDocument): boolean {
+    return doc.lineCount >= 2000;
+}
+
+/** First 500 lines have zero comments */
+function hasNoComments(doc: vscode.TextDocument): boolean {
+    if (doc.lineCount <= 50) { return false; }
+    const text = doc.getText(new vscode.Range(0, 0, Math.min(doc.lineCount, 500), 0));
+    return !text.includes('//') && !text.includes('/*') && !text.includes('<!--') && !text.includes('#');
+}
+
+/** Filename contains "legacy" or "old" */
+function isLegacyCode(doc: vscode.TextDocument): boolean {
+    const name = doc.fileName.toLowerCase();
+    return name.includes('legacy') || name.includes('old');
+}
+
+// ─────────────────────────────────────────────
+// Task Completion Listener (Deploy → Level Niklenge / Success → All Is Well)
+// ─────────────────────────────────────────────
+
+function createTaskListener(audioEngine: AudioEngine): vscode.Disposable {
+    const deployKeywords = ['deploy', 'terraform apply', 'kubectl', 'kube', 'prod'];
+
+    return vscode.tasks.onDidEndTaskProcess((e) => {
+        if (e.exitCode === 0) {
+            const taskName = e.execution.task.name.toLowerCase();
+            const isDeployment = deployKeywords.some(kw => taskName.includes(kw));
+            audioEngine.playSound(isDeployment ? Sounds.DEPLOY_SUCCESS : Sounds.SUCCESS);
+        } else {
+            audioEngine.playSound(Sounds.ERROR);
+        }
+    });
+}
