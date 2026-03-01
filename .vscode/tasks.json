@@ -35,6 +35,24 @@
 				"npm: watch-tests"
 			],
 			"problemMatcher": []
+		},
+		{
+			"label": "DDM: Test Deploy Success",
+			"type": "shell",
+			"command": "echo 'Deploying to prod...' && sleep 1 && echo 'Deploy complete!'",
+			"problemMatcher": [],
+			"presentation": {
+				"reveal": "always"
+			}
+		},
+		{
+			"label": "DDM: Test Task Fail",
+			"type": "shell",
+			"command": "echo 'Building...' && sleep 1 && exit 1",
+			"problemMatcher": [],
+			"presentation": {
+				"reveal": "always"
+			}
 		}
 	]
 }
