@@ -5,13 +5,28 @@ import { AudioEngine } from './audioEngine';
 /** Sound file name constants */
 const Sounds = {
     ERROR: 'error.mp3',
-    WARNING: 'warning.mp3',
-    SUCCESS: 'success.mp3',
     DRAMATIC: 'dramatic.mp3',
     KHATAM: 'khatam.mp3',
     LEGACY: 'dekhna_pad_raha_hai.mp3',
     DEPLOY_SUCCESS: 'level_niklenge.mp3',
 } as const;
+
+/** Sound pools for random playback */
+const SuccessSounds = [
+    'success_jeet_gaye.mp3',    // Jeet Gaye! – Lagaan
+    'success_aag_laga_di.mp3',  // Aag Laga Di! – Annu Malik
+    'success_mogambo.mp3',      // Mogambo Khush Hua – Mr. India
+];
+
+const WarningSounds = [
+    'warning.mp3',              // Dekha aapne – Amitabh Bachchan
+    'warning_ddlj.mp3',        // Bade Bade Deshon Mein – DDLJ
+];
+
+/** Pick a random item from an array */
+function pickRandom<T>(arr: T[]): T {
+    return arr[Math.floor(Math.random() * arr.length)];
+}
 
 /** Error thresholds for escalating sounds */
 const Thresholds = {
@@ -82,7 +97,7 @@ function createDiagnosticsListener(audioEngine: AudioEngine): vscode.Disposable 
                 audioEngine.playSound(Sounds.ERROR);
                 lastPlayedAt = now;
             } else if (warningCount > 0) {
-                audioEngine.playSound(Sounds.WARNING);
+                audioEngine.playSound(pickRandom(WarningSounds));
                 lastPlayedAt = now;
             }
         }, Thresholds.DEBOUNCE_MS);
@@ -134,7 +149,7 @@ function createTaskListener(audioEngine: AudioEngine): vscode.Disposable {
         if (e.exitCode === 0) {
             const taskName = e.execution.task.name.toLowerCase();
             const isDeployment = deployKeywords.some(kw => taskName.includes(kw));
-            audioEngine.playSound(isDeployment ? Sounds.DEPLOY_SUCCESS : Sounds.SUCCESS);
+            audioEngine.playSound(isDeployment ? Sounds.DEPLOY_SUCCESS : pickRandom(SuccessSounds));
         } else {
             audioEngine.playSound(Sounds.ERROR);
         }

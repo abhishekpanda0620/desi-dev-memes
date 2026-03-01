@@ -13,8 +13,10 @@ export function activate(context: vscode.ExtensionContext) {
 
     // Register the test command
     const helloCmd = vscode.commands.registerCommand('desi-dev-meme.helloWorld', () => {
-        vscode.window.showInformationMessage('Desi Dev Meme 🔊 — All Is Well!');
-        audioEngine.playSound('success.mp3');
+        const successSounds = ['success.mp3', 'success_jeet_gaye.mp3', 'success_aag_laga_di.mp3', 'success_mogambo.mp3'];
+        const pick = successSounds[Math.floor(Math.random() * successSounds.length)];
+        vscode.window.showInformationMessage(`Desi Dev Meme 🔊 — Playing: ${pick}`);
+        audioEngine.playSound(pick);
     });
 
     context.subscriptions.push(helloCmd, ...listeners);
