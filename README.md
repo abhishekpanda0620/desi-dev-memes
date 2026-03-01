@@ -1,71 +1,115 @@
-# desi-dev-meme README
+# 🎬 Desi Dev Meme — VS Code Extension
 
-This is the README for your extension "desi-dev-meme". After writing up a brief description, we recommend including the following sections.
+> Your code has bugs? Let Bollywood react to them.
 
-## Features
+A VS Code extension that plays iconic Hindi meme audio clips based on what's happening in your code — errors, legacy code, successful deploys, and more.
 
-Describe specific features of your extension including screenshots of your extension in action. Image paths are relative to this README file.
+## ✨ Features
 
-For example if there is an image subfolder under your extension project workspace:
+| Trigger | Sound | When |
+|---|---|---|
+| 🐛 Small errors (1-50) | **"Band Karo"** | Type errors in the active file |
+| ⚠️ Warnings only | **"Dekha aapne, laparwahi ka natija"** | Warnings but zero errors in active file |
+| 🔥 Medium errors (51-99) | **Dramatic Bollywood BGM** | Things are getting spicy |
+| 💀 100+ errors | **"Khatam Tata Bye Bye"** | Your file is beyond saving |
+| 📜 Legacy code opened | **"Yeh Sab Kya Dekhna Pad Raha Hai"** | 2000+ lines, no comments, or `legacy`/`old` in filename |
+| ✅ Task/build success | **"All Is Well"** (3 Idiots) | Build passes, task completes |
+| 🚀 Deployment success | **"Level Niklenge"** | Deploy/terraform/kubectl task succeeds |
 
-\!\[feature X\]\(images/feature-x.png\)
+## 🏗️ Architecture
 
-> Tip: Many popular extensions utilize animations. This is an excellent way to show off your extension! We recommend short, focused animations that are easy to follow.
+```
+src/
+├── extension.ts          # Entry point — wires everything up
+├── audioEngine.ts        # Dual-mode audio (ffplay → Webview fallback)
+└── eventListeners.ts     # All meme triggers (diagnostics, file open, tasks)
+```
 
-## Requirements
+**Audio Engine** uses a smart dual-mode strategy:
+1. **Primary**: `ffplay` (from ffmpeg) — instant playback, no autoplay restrictions
+2. **Fallback**: VS Code Webview with AudioContext — works everywhere, needs one click to enable
 
-If you have any requirements or dependencies, add a section describing those and how to install and configure them.
+## 📦 Requirements
 
-## Extension Settings
+- **VS Code** 1.96.0+
+- **ffplay** (recommended) — comes with `ffmpeg`, install via:
+  - Ubuntu/Debian: `sudo apt install ffmpeg`
+  - macOS: `brew install ffmpeg`
+  - Windows: [ffmpeg.org/download](https://ffmpeg.org/download.html)
+- If `ffplay` is not available, the extension falls back to Webview-based audio automatically.
 
-Include if your extension adds any VS Code settings through the `contributes.configuration` extension point.
+## 🚀 Getting Started
 
-For example:
+### Development
 
-This extension contributes the following settings:
+```bash
+# Clone and install
+git clone https://github.com/your-username/desi-dev-meme.git
+cd desi-dev-meme
+npm install
 
-* `myExtension.enable`: Enable/disable this extension.
-* `myExtension.thing`: Set to `blah` to do something.
+# Compile
+npm run compile
 
-## Known Issues
+# Launch Extension Development Host
+# Press F5 in VS Code
+```
 
-Calling out known issues can help limit users opening duplicate issues against your extension.
+### Testing Sounds
 
-## Release Notes
+Test files are provided in `test_files/` — open them in the **Extension Development Host** window:
 
-Users appreciate release notes as you update your extension.
+| File | Sound |
+|---|---|
+| `trigger_band_karo.ts` | Band Karo (5 errors) |
+| `trigger_dramatic.ts` | Dramatic BGM (60 errors) |
+| `trigger_khatam.ts` | Khatam Tata Bye Bye (120 errors) |
+| `trigger_legacy.ts` | Dekhna Pad Raha Hai (2005 lines, 0 comments) |
+| `Ctrl+Shift+P` → **Hello World** | All Is Well |
 
-### 1.0.0
+> **Tip**: Wait 5 seconds between tests — there's a cooldown to prevent sound spam.
 
-Initial release of ...
+## ⚙️ Extension Commands
 
-### 1.0.1
+| Command | Description |
+|---|---|
+| `Desi Dev Meme: Hello World` | Test trigger — plays "All Is Well" |
 
-Fixed issue #.
+## 🎵 Sound Pack
 
-### 1.1.0
+All audio files live in `media/`:
 
-Added features X, Y, and Z.
+| File | Clip |
+|---|---|
+| `error.mp3` | "Band karo, main Modi sahab se guzarish karta hu" |
+| `dramatic.mp3` | Dramatic Bollywood serial background music |
+| `khatam.mp3` | "Khatam, Tata, Bye Bye, Gaya" |
+| `success.mp3` | "All Is Well" — 3 Idiots |
+| `dekhna_pad_raha_hai.mp3` | "Yeh sab kya dekhna pad raha hai" |
+| `level_niklenge.mp3` | "Level niklenge, level!" |
+| `warning.mp3` | "Dekha aapne, laparwahi ka natija" — Amitabh Bachchan |
+
+## 🛣️ Roadmap
+
+See [ROADMAP.md](ROADMAP.md) for the full development plan including:
+- Phase 3: User settings (volume, enable/disable, sound packs)
+- Phase 4: Marketplace publishing
+- Phase 5: Community contributions
+
+## 📝 Release Notes
+
+### 0.0.1 (Preview)
+
+- Initial release with 7 meme sound triggers
+- Dual-mode audio engine (ffplay + Webview fallback)
+- Diagnostics-based error counting (active file only)
+- Legacy code detection (2000+ lines, no comments, filename hints)
+- Task completion sounds (deploy vs. general success)
+
+## 📄 License
+
+MIT
 
 ---
 
-## Following extension guidelines
-
-Ensure that you've read through the extensions guidelines and follow the best practices for creating your extension.
-
-* [Extension Guidelines](https://code.visualstudio.com/api/references/extension-guidelines)
-
-## Working with Markdown
-
-You can author your README using Visual Studio Code. Here are some useful editor keyboard shortcuts:
-
-* Split the editor (`Cmd+\` on macOS or `Ctrl+\` on Windows and Linux).
-* Toggle preview (`Shift+Cmd+V` on macOS or `Shift+Ctrl+V` on Windows and Linux).
-* Press `Ctrl+Space` (Windows, Linux, macOS) to see a list of Markdown snippets.
-
-## For more information
-
-* [Visual Studio Code's Markdown Support](http://code.visualstudio.com/docs/languages/markdown)
-* [Markdown Syntax Reference](https://help.github.com/articles/markdown-basics/)
-
-**Enjoy!**
+**Made with ❤️ and Bollywood memes by Indian developers, for Indian developers.**
