@@ -54,12 +54,17 @@ export function registerEventListeners(
 }
 
 // ─────────────────────────────────────────────
-// Diagnostics Listener (Errors → Band Karo / Dramatic / Khatam)
+// Diagnostics Listener
+//   Errors  → Band Karo / Dramatic / Khatam
+//   Fixed!  → Success sound (errors drop to 0)
 // ─────────────────────────────────────────────
 
 function createDiagnosticsListener(audioEngine: AudioEngine): vscode.Disposable {
     let debounceTimer: NodeJS.Timeout | undefined;
     let lastPlayedAt = 0;
+
+    // Track previous error count per file so we can detect "fixed!" transitions
+    const previousErrorCounts = new Map<string, number>();
 
     return vscode.languages.onDidChangeDiagnostics(() => {
         // Trailing debounce: reset timer on each event, fire after silence
@@ -77,6 +82,7 @@ function createDiagnosticsListener(audioEngine: AudioEngine): vscode.Disposable 
 
             // Count errors and warnings ONLY in the currently active file
             const activeUri = activeEditor.document.uri;
+            const fileKey = activeUri.toString();
             const diagnostics = vscode.languages.getDiagnostics(activeUri);
             const errorCount = diagnostics.filter(
                 d => d.severity === vscode.DiagnosticSeverity.Error
@@ -85,7 +91,10 @@ function createDiagnosticsListener(audioEngine: AudioEngine): vscode.Disposable 
                 d => d.severity === vscode.DiagnosticSeverity.Warning
             ).length;
 
-            console.log(`[DDM] ${path.basename(activeUri.fsPath)}: ${errorCount} errors, ${warningCount} warnings`);
+            const prevErrors = previousErrorCounts.get(fileKey) ?? 0;
+            previousErrorCounts.set(fileKey, errorCount);
+
+            console.log(`[DDM] ${path.basename(activeUri.fsPath)}: ${errorCount} errors (prev: ${prevErrors}), ${warningCount} warnings`);
 
             if (errorCount >= Thresholds.KHATAM) {
                 audioEngine.playSound(Sounds.KHATAM);
@@ -95,6 +104,11 @@ function createDiagnosticsListener(audioEngine: AudioEngine): vscode.Disposable 
                 lastPlayedAt = now;
             } else if (errorCount > 0) {
                 audioEngine.playSound(Sounds.ERROR);
+                lastPlayedAt = now;
+            } else if (prevErrors > 0 && errorCount === 0) {
+                // 🎉 Errors went from >0 to 0 — you fixed it!
+                console.log(`[DDM] 🎉 All errors fixed in ${path.basename(activeUri.fsPath)}!`);
+                audioEngine.playSound(pickRandom(SuccessSounds));
                 lastPlayedAt = now;
             } else if (warningCount > 0) {
                 audioEngine.playSound(pickRandom(WarningSounds));
