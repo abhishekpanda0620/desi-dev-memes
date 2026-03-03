@@ -18,8 +18,41 @@
       {
         "command": "desi-dev-meme.helloWorld",
         "title": "Hello World"
+      },
+      {
+        "command": "ddm.toggleEnable",
+        "title": "DDM: Toggle Sounds"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "Desi Dev Meme",
+      "properties": {
+        "ddm.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable or disable all meme sounds."
+        },
+        "ddm.volume": {
+          "type": "number",
+          "default": 80,
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Volume level for sound playback (0–100)."
+        },
+        "ddm.cooldownMs": {
+          "type": "number",
+          "default": 5000,
+          "minimum": 0,
+          "description": "Minimum gap between sounds in milliseconds."
+        },
+        "ddm.debounceMs": {
+          "type": "number",
+          "default": 1500,
+          "minimum": 0,
+          "description": "Debounce delay for diagnostics changes in milliseconds."
+        }
+      }
+    }
   },
   "scripts": {
     "vscode:prepublish": "npm run package",

@@ -35,15 +35,21 @@ export class AudioEngine {
         }
     }
 
+    /** Read current volume (0–100) from user settings */
+    private getVolume(): number {
+        return vscode.workspace.getConfiguration('ddm').get<number>('volume', 80);
+    }
+
     /** Public API — plays a sound file from the media/ folder */
     public playSound(soundFileName: string) {
         const filePath = path.join(this.mediaFolder, soundFileName);
-        console.log(`[DDM] 🔊 Playing: ${soundFileName} (mode: ${this.useSystemPlayer ? 'ffplay' : 'webview'})`);
+        const volume = this.getVolume();
+        console.log(`[DDM] 🔊 Playing: ${soundFileName} (mode: ${this.useSystemPlayer ? 'ffplay' : 'webview'}, vol: ${volume})`);
 
         if (this.useSystemPlayer) {
-            this.playSoundSystem(filePath);
+            this.playSoundSystem(filePath, volume);
         } else {
-            this.playSoundWebview(filePath);
+            this.playSoundWebview(filePath, volume);
         }
     }
 
@@ -51,14 +57,14 @@ export class AudioEngine {
     // System-level playback (ffplay)
     // ─────────────────────────────────────────────
 
-    private playSoundSystem(filePath: string) {
+    private playSoundSystem(filePath: string, volume: number) {
         // Kill any currently playing sound to avoid overlap
         if (this.currentProcess) {
             this.currentProcess.kill();
             this.currentProcess = undefined;
         }
 
-        const command = `ffplay -nodisp -autoexit -loglevel quiet "${filePath}"`;
+        const command = `ffplay -nodisp -autoexit -loglevel quiet -volume ${volume} "${filePath}"`;
         this.currentProcess = exec(command, (error) => {
             if (error && error.killed) { return; } // intentionally killed
             if (error) {
@@ -71,7 +77,7 @@ export class AudioEngine {
                     if (fbErr) {
                         console.warn('[DDM] System audio failed entirely, switching to Webview');
                         this.useSystemPlayer = false;
-                        this.playSoundWebview(filePath);
+                        this.playSoundWebview(filePath, volume);
                     }
                 });
             }
@@ -97,14 +103,15 @@ export class AudioEngine {
         this.panel.onDidDispose(() => { this.panel = undefined; }, null, this.context.subscriptions);
     }
 
-    private playSoundWebview(filePath: string) {
+    private playSoundWebview(filePath: string, volume: number) {
         this.initWebview();
         if (this.panel) {
             const soundUri = this.panel.webview.asWebviewUri(vscode.Uri.file(filePath));
             this.panel.webview.postMessage({
                 command: 'play',
                 src: soundUri.toString(),
-                name: path.basename(filePath)
+                name: path.basename(filePath),
+                volume: volume / 100  // Normalize 0–100 → 0.0–1.0
             });
         }
     }
@@ -139,7 +146,11 @@ export class AudioEngine {
                     const buf = await (await fetch(msg.src)).arrayBuffer();
                     const decoded = await audioCtx.decodeAudioData(buf);
                     const src = audioCtx.createBufferSource();
-                    src.buffer = decoded; src.connect(audioCtx.destination); src.start(0);
+                    const gainNode = audioCtx.createGain();
+                    gainNode.gain.value = msg.volume ?? 0.8;
+                    src.buffer = decoded;
+                    src.connect(gainNode).connect(audioCtx.destination);
+                    src.start(0);
                     src.onended = () => { statusEl.textContent = '✅ Finished: ' + msg.name; };
                 } catch (e) { statusEl.textContent = '❌ ' + e.message; }
             }

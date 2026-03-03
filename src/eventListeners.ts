@@ -32,9 +32,17 @@ function pickRandom<T>(arr: T[]): T {
 const Thresholds = {
     KHATAM: 100,     // 100+ errors → "Khatam Tata Bye Bye"
     DRAMATIC: 50,    // 50+ errors  → Dramatic Bollywood BGM
-    COOLDOWN_MS: 5000,
-    DEBOUNCE_MS: 1500,
 } as const;
+
+/** Read DDM settings live (so changes apply without restart) */
+function getConfig() {
+    const cfg = vscode.workspace.getConfiguration('ddm');
+    return {
+        enabled: cfg.get<boolean>('enable', true),
+        cooldownMs: cfg.get<number>('cooldownMs', 5000),
+        debounceMs: cfg.get<number>('debounceMs', 1500),
+    };
+}
 
 /**
  * Registers all event listeners that trigger meme sounds.
@@ -67,6 +75,9 @@ function createDiagnosticsListener(audioEngine: AudioEngine): vscode.Disposable 
     const previousErrorCounts = new Map<string, number>();
 
     return vscode.languages.onDidChangeDiagnostics(() => {
+        const { enabled, debounceMs, cooldownMs } = getConfig();
+        if (!enabled) { return; }
+
         // Trailing debounce: reset timer on each event, fire after silence
         if (debounceTimer) { clearTimeout(debounceTimer); }
 
@@ -78,7 +89,7 @@ function createDiagnosticsListener(audioEngine: AudioEngine): vscode.Disposable 
 
             // Cooldown to prevent sound spam
             const now = Date.now();
-            if (now - lastPlayedAt < Thresholds.COOLDOWN_MS) { return; }
+            if (now - lastPlayedAt < cooldownMs) { return; }
 
             // Count errors and warnings ONLY in the currently active file
             const activeUri = activeEditor.document.uri;
@@ -114,7 +125,7 @@ function createDiagnosticsListener(audioEngine: AudioEngine): vscode.Disposable 
                 audioEngine.playSound(pickRandom(WarningSounds));
                 lastPlayedAt = now;
             }
-        }, Thresholds.DEBOUNCE_MS);
+        }, debounceMs);
     });
 }
 
@@ -124,6 +135,7 @@ function createDiagnosticsListener(audioEngine: AudioEngine): vscode.Disposable 
 
 function createDocumentOpenListener(audioEngine: AudioEngine): vscode.Disposable {
     return vscode.workspace.onDidOpenTextDocument((doc) => {
+        if (!getConfig().enabled) { return; }
         if (doc.uri.scheme !== 'file') { return; }
 
         const shouldTrigger = isLegacyCode(doc) || isHugeFile(doc) || hasNoComments(doc);
@@ -160,6 +172,7 @@ function createTaskListener(audioEngine: AudioEngine): vscode.Disposable {
     const deployKeywords = ['deploy', 'terraform apply', 'kubectl', 'kube', 'prod'];
 
     return vscode.tasks.onDidEndTaskProcess((e) => {
+        if (!getConfig().enabled) { return; }
         if (e.exitCode === 0) {
             const taskName = e.execution.task.name.toLowerCase();
             const isDeployment = deployKeywords.some(kw => taskName.includes(kw));
